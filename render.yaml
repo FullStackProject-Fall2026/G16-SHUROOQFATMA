@@ -1,0 +1,33 @@
+services:
+  # Backend API Service
+  - type: web
+    name: server
+    runtime: node
+    plan: free
+    rootDir: server
+    buildCommand: npm install
+    startCommand: npm start
+    envVars:
+      - key: PORT
+        value: "3000"
+      - key: NODE_ENV
+        value: production
+      - key: CLIENT_URL
+        value: "https://client-ajro.onrender.com"
+      - key: connectionString
+        value: "mongodb+srv://fatmaalsuqrisuqri_db_user:FatmaAdmin123@fscluster.9j0smcc.mongodb.net/"
+
+  # Frontend Static Site
+  - type: web
+    name: client
+    runtime: static
+    rootDir: client
+    buildCommand: npm install && npm run build
+    staticPublishPath: ./dist
+    envVars:
+      - key: VITE_API_URL
+        value: "https://server-ajro.onrender.com"
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
