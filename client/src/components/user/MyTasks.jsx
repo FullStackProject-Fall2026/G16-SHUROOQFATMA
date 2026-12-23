@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react"
 import { useDispatch, useSelector } from "react-redux"
 import { Link } from "react-router-dom"
-
 import {
     Alert,
     Button,
@@ -12,25 +11,26 @@ import {
     Row,
     Spinner
 } from "reactstrap"
-
 import TaskForm from "./TaskForm.jsx"
-
 import {
     getTasksThunk,
     updateTaskThunk,
     deleteTaskThunk,
     resetTaskStatus
 } from "../../features/taskSlice.jsx"
-
 function MyTasks() {
     const dispatch = useDispatch()
-
     const [selectedTask, setSelectedTask] = useState(null)
-
+    const [now, setNow] = useState(Date.now())
+    useEffect(() => {
+        const timer = setInterval(() => {
+            setNow(Date.now())
+        }, 1000)
+        return () => clearInterval(timer)
+    }, [])
     const currentUser = useSelector(
         (state) => state.user.currentUser
     )
-
     const {
         tasks,
         message,
@@ -38,25 +38,53 @@ function MyTasks() {
         isSaving,
         isError
     } = useSelector((state) => state.task)
-
     useEffect(() => {
         dispatch(resetTaskStatus())
         dispatch(getTasksThunk(currentUser.userId))
     }, [dispatch, currentUser.userId])
-
     const pendingTasks = tasks.filter((task) => {
         return task.done === false
     })
-
+    // Countdown timer
+    const remainingTime = (dueDate) => {
+        if (!dueDate) {
+            return <p>No deadline</p>
+        }
+        const deadline = new Date(
+            dueDate.slice(0, 10) + "T23:59:59+04:00"
+        ).getTime()
+        const difference = deadline - now
+        if (difference <= 0) {
+            return (
+                <p style={{
+                    color: "red",
+                    fontWeight: "bold"
+                }}>
+                    Overdue!
+                </p>
+            )
+        }
+        const total = Math.ceil(difference / 1000)
+        const days = Math.floor(total / 86400)
+        const hours = Math.floor((total % 86400) / 3600)
+        const minutes = Math.floor((total % 3600) / 60)
+        const seconds = total % 60
+        return (
+            <p style={{
+                color: days === 0 ? "orange" : "green",
+                fontWeight: "bold"
+            }}>
+                Time Left: {days}d {hours}h {minutes}m {seconds}s
+            </p>
+        )
+    }
     const editTask = (task) => {
         setSelectedTask(task)
         dispatch(resetTaskStatus())
     }
-
     const cancelEdit = () => {
         setSelectedTask(null)
     }
-
     const handleComplete = async (task) => {
         const result = await dispatch(
             updateTaskThunk({
@@ -69,46 +97,37 @@ function MyTasks() {
                 done: true
             })
         )
-
         if (updateTaskThunk.fulfilled.match(result)) {
             if (selectedTask &&
                 selectedTask._id === task._id) {
                 setSelectedTask(null)
             }
-
             dispatch(getTasksThunk(currentUser.userId))
         }
     }
-
     const handleDelete = async (task) => {
         const answer = window.confirm("Delete this task?")
-
         if (!answer) {
             return
         }
-
         const result = await dispatch(
             deleteTaskThunk({
                 userId: currentUser.userId,
                 taskId: task._id
             })
         )
-
         if (deleteTaskThunk.fulfilled.match(result)) {
             if (selectedTask &&
                 selectedTask._id === task._id) {
                 setSelectedTask(null)
             }
-
             dispatch(getTasksThunk(currentUser.userId))
         }
     }
-
     return (
         <Container fluid className="tasks-page">
             <div className="tasks-heading">
                 <h1>My Tasks</h1>
-
                 <Button
                     tag={Link}
                     to="/welcome"
@@ -117,13 +136,11 @@ function MyTasks() {
                     Back to Welcome
                 </Button>
             </div>
-
             {message && (
                 <Alert color={isError ? "danger" : "success"}>
                     {message}
                 </Alert>
             )}
-
             <Row className="g-4">
                 <Col lg="4">
                     <TaskForm
@@ -131,13 +148,11 @@ function MyTasks() {
                         cancelEdit={cancelEdit}
                     />
                 </Col>
-
                 <Col lg="8">
                     <div className="task-panel">
                         <h3>
                             Pending Tasks ({pendingTasks.length})
                         </h3>
-
                         {isLoading ? (
                             <div className="text-center p-3">
                                 <Spinner />
@@ -151,26 +166,23 @@ function MyTasks() {
                                         tasks are in History.
                                     </p>
                                 )}
-
                                 {pendingTasks.map((task) => (
                                     <div
                                         className="task-item"
                                         key={task._id}
                                     >
                                         <h4>{task.title}</h4>
-
                                         <span className="task-category">
                                             {task.category}
                                         </span>
-
                                         <p>{task.notes}</p>
-
                                         <p>
                                             Due Date: {task.dueDate
                                                 ? task.dueDate.slice(0, 10)
                                                 : "Not set"}
                                         </p>
-
+                                        {/* Display remaining time */}
+                                        {remainingTime(task.dueDate)}
                                         <div className="task-complete">
                                             <Input
                                                 id={"complete-" + task._id}
@@ -180,14 +192,12 @@ function MyTasks() {
                                                 onChange={() =>
                                                     handleComplete(task)}
                                             />
-
                                             <Label
                                                 for={"complete-" + task._id}
                                             >
                                                 Mark as completed
                                             </Label>
                                         </div>
-
                                         <div className="task-buttons">
                                             <Button
                                                 color="secondary"
@@ -198,7 +208,6 @@ function MyTasks() {
                                             >
                                                 Edit
                                             </Button>
-
                                             <Button
                                                 color="danger"
                                                 size="sm"
@@ -219,5 +228,4 @@ function MyTasks() {
         </Container>
     )
 }
-
 export default MyTasks
